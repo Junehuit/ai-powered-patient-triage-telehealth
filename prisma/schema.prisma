@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PATIENT
+  CLINICIAN
+  ADMIN
+}
+
+enum IntakeStatus {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  CLOSED
+}
+
+enum UrgencyLevel {
+  EMERGENT
+  URGENT
+  SOON
+  ROUTINE
+}
+
+enum EncounterStatus {
+  SCHEDULED
+  ACTIVE
+  COMPLETED
+}
+
+enum TriageModel {
+  openai
+  mock
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(PATIENT)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  patientProfile   PatientProfile?
+  clinicianProfile ClinicianProfile?
+  intakeSessions   IntakeSession[] @relation("PatientIntakes")
+  encounters       Encounter[]     @relation("ClinicianEncounters")
+  auditLogs        AuditLog[]
+}
+
+model PatientProfile {
+  id          String @id @default(cuid())
+  userId      String @unique
+  displayName String
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ClinicianProfile {
+  id            String  @id @default(cuid())
+  userId        String  @unique
+  displayName   String
+  licenseNumber String?
+  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model IntakeSession {
+  id          String       @id @default(cuid())
+  patientId   String
+  status      IntakeStatus @default(DRAFT)
+  responses   Json         @default("{}")
+  submittedAt DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  patient      User          @relation("PatientIntakes", fields: [patientId], references: [id], onDelete: Cascade)
+  triageResult TriageResult?
+  encounters   Encounter[]
+}
+
+model TriageResult {
+  id              String       @id @default(cuid())
+  intakeSessionId String       @unique
+  urgency         UrgencyLevel
+  summary         String       @db.Text
+  patientGuidance String       @db.Text
+  structured      Json
+  model           TriageModel
+  createdAt       DateTime     @default(now())
+
+  intakeSession IntakeSession @relation(fields: [intakeSessionId], references: [id], onDelete: Cascade)
+}
+
+model Encounter {
+  id              String          @id @default(cuid())
+  intakeSessionId String
+  clinicianId     String
+  status          EncounterStatus @default(SCHEDULED)
+  jitsiRoomSlug   String          @unique
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  intakeSession IntakeSession @relation(fields: [intakeSessionId], references: [id], onDelete: Cascade)
+  clinician     User          @relation("ClinicianEncounters", fields: [clinicianId], references: [id])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+}

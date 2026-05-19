@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bayo-triage-postgres
+    restart: unless-stopped
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: triage
+      POSTGRES_PASSWORD: triage_secret
+      POSTGRES_DB: triage_telehealth
+    volumes:
+      - triage_pg_data:/var/lib/postgresql/data
+
+volumes:
+  triage_pg_data:
